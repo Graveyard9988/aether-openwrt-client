@@ -101,6 +101,16 @@ async def echo(pc, dc, done, offer):
         finally:
             await post(session, "destroy")
 
+import hashlib
+from aioice.ice import StunProtocol
+original_send = StunProtocol.send_stun
+def track(self, message, addr):
+    data = bytes(message)
+    if data[:2] == b'\\x00\\x01':
+        print('ICEsend',stage,peer,addr[1],hashlib.sha256(data).hexdigest()[:16],flush=True)
+    return original_send(self,message,addr)
+StunProtocol.send_stun = track
+
 async def rtc():
     from aiortc import RTCBundlePolicy
     pc = RTCPeerConnection(RTCConfiguration([] if stage=="signal" else [RTCIceServer("stun:162.159.207.1:3478")], bundlePolicy=RTCBundlePolicy.MAX_BUNDLE))

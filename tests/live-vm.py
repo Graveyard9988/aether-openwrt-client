@@ -18,6 +18,7 @@ def expect(pattern):
  while time.time()-start<1250 and p.poll() is None:
   m=re.search(pattern,buf)
   if m:
+   for tag in set(re.findall(rb"ICEgw [0-9]+ [0-9a-f]{16}",buf[:m.end()])):print(tag.decode(),flush=True)
    for counter in re.findall(rb"UDPGW-writes-\d+-replies-\d+",buf[:m.end()]):print(counter.decode(),flush=True)
    if b"TUNNEL_IP=" in buf:print(re.findall(rb"TEST trying-[A-Za-z]+",buf),flush=True)
    if pattern==b'DIAG_DONE':
@@ -70,10 +71,12 @@ for target in ["9.9.9.9","8.8.8.8","2606:4700:4700::1111","2001:4860:4860::8888"
   print("WAN diagnostic",target,"after activation",float(line.split()[0])>boundary,line.split(b" > ")[-1][:65])
 assert not packets('dst host 9.9.9.9 or dst host 8.8.8.8 or dst host 2606:4700:4700::1111 or dst host 2001:4860:4860::8888 or dst host 162.159.200.1 or dst host 216.239.35.0 or dst host 2606:4700:f1::1 or dst host 2001:4860:4806:8::')
 assert b'example.org' not in packets('port 53').lower()
-assert b"janus.conf.meetecho.com" not in packets("port 53").lower()
-assert not packets('udp and (dst host 1.1.1.1 or dst port 3478 or dst port 19302)')
+def after(expr):
+ return [line for line in packets(expr).splitlines() if float(line.split()[0]) > boundary]
+assert not any(b"janus.conf.meetecho.com" in line.lower() for line in after("port 53"))
+assert not after('udp and (dst host 1.1.1.1 or dst port 3478 or dst port 19302)')
 if os.path.exists("rtc-targets"):
- for host in set(open("rtc-targets").read().split()):assert not packets("udp and dst host "+host)
+ for host in set(open("rtc-targets").read().split()):assert not after("udp and dst host "+host)
 print('WAN H3 and STUN clear')
 
 import tempfile

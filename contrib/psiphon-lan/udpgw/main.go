@@ -3,6 +3,7 @@
 package main
 
 import (
+ "crypto/sha256"
 	"encoding/binary"
 	"errors"
 	"io"
@@ -148,8 +149,11 @@ func (g *gateway) send(f flow, payload []byte) {
 	g.entries[id] = entry{f, time.Now()}
 	g.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 	if _, err := g.conn.Write(frame(id, !known, f.dest, payload)); err != nil {
-		g.reset()
-	}
+        g.reset()
+    } else if len(payload)>=20 && binary.BigEndian.Uint16(payload)==1 && binary.BigEndian.Uint32(payload[4:])==0x2112a442 {
+        h:=sha256.Sum256(payload)
+        log.Printf("ICEgw %d %x",f.dest.Port(),h[:8])
+    }
 }
 
 // Psiphon replies can omit the IPv6 flag. Use the bound flow family and

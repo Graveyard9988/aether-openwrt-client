@@ -36,7 +36,11 @@ for i in 2 3; do
   echo "$stage c$i IPv6-TCP missing or wrong";exit 1
  fi
 done
-if [ "$stage" != baseline ];then
+if [ "$stage" = baseline ];then
+ d=$(mktemp -d)
+ SSL_CERT_FILE="$PWD/test-ca.pem" ip netns exec c2 /tmp/rt/bin/python tests/realtime.py control - - "$d" 2 && echo "VM direct echo OK" || echo "VM direct echo failed"
+ rm -rf "$d"
+else
  d=$(mktemp -d)
  pids=()
  for i in 2 3;do
