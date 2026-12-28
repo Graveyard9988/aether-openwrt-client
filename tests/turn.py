@@ -15,6 +15,8 @@ async def gather(self, component, addresses, timeout=5):
 Connection.get_component_candidates = gather
 import logging
 logging.basicConfig(level=logging.INFO)
+for name in ['aiortc.rtcdtlstransport','aiortc.rtcsctptransport','aiortc.rtcdatachannel']:
+    logging.getLogger(name).setLevel(logging.DEBUG)
 
 async def trial(online):
     relay = RTCIceServer("turns:10.77.0.1:443?transport=tcp","lab",os.environ['LAB_PASS'])
@@ -24,9 +26,11 @@ async def trial(online):
     challenge = secrets.token_hex(24)
     @b.on('datachannel')
     def received(dc):
+        print("Remote channel created",flush=True)
         dc.on('message', lambda data: dc.send(data))
     dc = a.createDataChannel('echo')
-    dc.on('open', lambda: dc.send(challenge))
+    opened = asyncio.Event()
+    dc.on('open', opened.set)
     dc.on('message', lambda data: done.set() if data == challenge else None)
     try:
         await a.setLocalDescription(await a.createOffer())
@@ -39,7 +43,10 @@ async def trial(online):
         await b.setRemoteDescription(a.localDescription)
         await b.setLocalDescription(await b.createAnswer())
         await a.setRemoteDescription(b.localDescription)
-        await asyncio.wait_for(done.wait(), 15)
+        await asyncio.wait_for(opened.wait(), 20)
+        print("Channel open",flush=True)
+        dc.send(challenge)
+        await asyncio.wait_for(done.wait(), 10)
         pair = a.sctp.transport.transport._connection._nominated[1]
         assert pair.local_candidate.type == 'relay'
         print("PASS TLS/TCP 443: relay nominated, DTLS/SCTP nonce echo verified",flush=True)
