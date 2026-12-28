@@ -17,6 +17,8 @@ def expect(pattern):
  while time.time()-start<1250 and p.poll() is None:
   m=re.search(pattern,buf)
   if m:
+   if pattern==b'DIAG_DONE':
+    print(re.sub(r'(?:[0-9]{1,3}[.]){3}[0-9]{1,3}', 'IP',buf[:m.end()].decode(errors='replace')[-3400:]))
    buf=buf[m.end():]
    return m
   if b"LAN_FAIL" in buf:break
@@ -28,7 +30,12 @@ def expect(pattern):
  print(re.sub(r'[0-9a-fA-F.:]{6,}','...',buf.decode(errors='replace')[-900:]))
  raise SystemExit('guest failed')
 def check(stage,ip='none'):
- subprocess.run(['bash','tests/lan-clients.sh',stage,ip],check=True)
+ if subprocess.call(['bash','tests/lan-clients.sh',stage,ip]):
+  send('no')
+  print("client failure details",flush=True)
+  expect(b'DIAG_DONE')
+  time.sleep(1)
+  raise SystemExit('Client checks failed at '+stage)
  send('yes')
 try:
  expect(b'entered forwarding state');send('');expect(b"root@")
@@ -46,8 +53,13 @@ try:
 finally:
  p.terminate();p.wait()
 def packets(expr):
- return subprocess.check_output(['tcpdump','-nn','-r','wan.pcap',expr],stderr=subprocess.DEVNULL)
-assert packets('dst host 1.1.1.1 and tcp dst port 443')
+ return subprocess.check_output(['tcpdump','-tt','-nn','-r','wan.pcap',expr],stderr=subprocess.DEVNULL)
+boundary=float(packets("dst host 10.0.2.2 and tcp dst port 8124 and tcp[tcpflags] & tcp-syn != 0").splitlines()[-1].split()[0])
+# Count only new connections. Ignore delayed teardown of baseline sessions.
+syns=packets('dst host 1.1.1.1 and tcp dst port 443 and tcp[tcpflags] & tcp-syn != 0').splitlines()
+assert len(syns)>=3, 'missing direct control'
+assert not any(float(line.split()[0])>boundary for line in syns), 'direct TCP bypass'
+print('WAN baseline visible; no new direct TCP probes after policy activation')
 assert not packets('dst host 9.9.9.9 or dst host 8.8.8.8 or dst host 2606:4700:4700::1111')
 assert b'example.org' not in packets('port 53').lower()
 print(a,'LAN_PASS: 2 clients, DNS, IPv4, IPv6 guard, outage, recovery')

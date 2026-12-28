@@ -5,7 +5,7 @@ expected=$2
 for i in 2 3; do
  ns=(ip netns exec c$i)
  ipcheck() {
-   "${ns[@]}" curl -q -4 --noproxy '*' --connect-timeout 6 --max-time 18 -fsS https://1.1.1.1/cdn-cgi/trace 2>/dev/null |sed -n 's/^ip=//p' | tr -d '\r'
+   "${ns[@]}" curl -q -4 --noproxy '*' --connect-timeout 6 --max-time 18 -fsS https://1.1.1.1/cdn-cgi/trace |sed -n 's/^ip=//p' | tr -d '\r'
  }
  result=$(ipcheck)
  if [ "$stage" = stopped ];then

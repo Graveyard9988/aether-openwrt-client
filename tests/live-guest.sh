@@ -1,5 +1,16 @@
 #!/bin/sh
 set -e
+debug_fail() {
+ set +e
+ nft list chain inet fw4 aether_lan_redirect
+ nft list chain inet fw4 aether_lan_input
+ nft list chain inet fw4 aether_lan_guard
+ netstat -lnptu |grep -E '15181|15353|1819'
+ logread -e 'sing-box' |tail -10
+ logread -e aether-lan |tail -8
+ echo DIAG_DONE
+ exit 1
+}
 trap 'echo LAN_FAIL' EXIT
 echo TEST guest-$(uname -m)
 case "$1" in armv7) arch=arm;; aarch64) arch=arm64;; x86_64) arch=amd64;; esac
@@ -26,8 +37,9 @@ ipof() { sed -n 's/^ip=//p' "$1" | tr -d '\r'; }
 [ -n "$(ipof /tmp/direct)" ]
 echo BASELINE_IP=$(ipof /tmp/direct)
 read ok
-[ "$ok" = yes ]
+[ "$ok" = yes ] || debug_fail
 echo TEST firewall
+fetch app.tar
 cp /tmp/lan/aether-lan.nft /etc/nftables.d/80-aether-lan.nft
 fw4 check
 /etc/init.d/firewall reload
@@ -45,13 +57,13 @@ for stage in first recovery;do
  [ -n "$(ipof /tmp/tunnel)" ] && [ "$(ipof /tmp/direct)" != "$(ipof /tmp/tunnel)" ] || exit 1
  echo TUNNEL_IP=$(ipof /tmp/tunnel)
  read ok
- [ "$ok" = yes ]
+ [ "$ok" = yes ] || debug_fail
  if [ "$stage" = first ];then
   /etc/init.d/aether stop
   sleep 4
   echo TEST stopped
   read ok
-  [ "$ok" = yes ]
+  [ "$ok" = yes ] || debug_fail
   /etc/init.d/firewall reload
   /etc/init.d/aether start
  fi

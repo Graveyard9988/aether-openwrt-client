@@ -25,6 +25,7 @@ jobs:
         env:
           A: ${{ matrix.arch }}
         run: |
+          echo "Building live router guest"
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends qemu-system-arm qemu-system-x86 seabios
           case "$A" in
