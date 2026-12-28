@@ -51,17 +51,20 @@ sleep 5
 nft list chain inet fw4 aether_lan_guard >/dev/null
 pidof sing-box || pidof sing-box-tiny || { echo TEST relay-failed;logread -e aether-lan|tail;exit 1; }
 for stage in first recovery;do
+ sh /tmp/lan/check-ipv6 --retry 12 || { echo TEST no-dual-stack-exit;exit 1; }
  echo TEST waiting-$stage
  for i in $(seq 1 45);do
   if curl -q --socks5-hostname 127.0.0.1:1819 -fsS --max-time 8 https://1.1.1.1/cdn-cgi/trace >/tmp/tunnel && [ -s /var/run/aether-psiphon/recent ];then break;fi
   sleep 3
  done
  [ -n "$(ipof /tmp/tunnel)" ] && [ "$(ipof /tmp/direct)" != "$(ipof /tmp/tunnel)" ] || exit 1
- if curl -q --socks5-hostname 127.0.0.1:1819 -fsS --max-time 10 "https://[2606:4700:4700::1111]/cdn-cgi/trace" >/tmp/v6; then echo TEST native-v6-available; else echo TEST no-native-v6; fi
- echo TUNNEL_IP=$(ipof /tmp/tunnel)
+ curl -q -g --socks5-hostname 127.0.0.1:1819 -fsS --max-time 12 "https://[2606:4700:4700::1111]/cdn-cgi/trace" >/tmp/v6
+ echo TEST native-v6-available
+ echo TUNNEL_IP=$(ipof /tmp/tunnel),$(ipof /tmp/v6)
  read ok
  [ "$ok" = yes ] || debug_fail
  if [ "$stage" = first ];then
+  code=$(awk "NR==1{print \$1}" /var/run/aether-psiphon/recent); uci set aether.main.psiphon_prefer="$code"; uci commit aether
   /etc/init.d/aether stop
   sleep 4
   echo TEST stopped

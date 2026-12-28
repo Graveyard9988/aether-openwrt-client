@@ -26,7 +26,7 @@ def expect(pattern):
   data=os.read(p.stdout.fileno(),65536)
   buf+=data
   for line in data.decode(errors='ignore').splitlines():
-   if line.startswith("TEST "):print(line,flush=True)
+   if line.startswith(("TEST ","Restarting Aether","IPv6 HTTPS")):print(line,flush=True)
  print(re.sub(r'[0-9a-fA-F.:]{6,}','...',buf.decode(errors='replace')[-900:]))
  raise SystemExit('guest failed')
 def check(stage,ip='none'):
@@ -44,8 +44,8 @@ try:
  direct=expect(rb'BASELINE_IP=([0-9a-fA-F:.]+)\r?\n')[1].decode()
  check('baseline',direct)
  for stage in ['first','recovery']:
-  ip=expect(rb'TUNNEL_IP=([0-9a-fA-F:.]+)\r?\n')[1].decode()
-  assert ip!=direct
+  ip=expect(rb'TUNNEL_IP=([0-9a-fA-F:.,]+)\r?\n')[1].decode()
+  assert ip.split(',')[0]!=direct and ':' in ip.split(',')[1]
   check(stage,ip)
   if stage=='first':
    expect(b'TEST stopped');check('stopped')

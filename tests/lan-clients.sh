@@ -1,7 +1,8 @@
 #!/bin/bash
 set -eu
 stage=$1
-expected=$2
+expected=${2%%,*}
+expected6=${2#*,}
 for i in 2 3; do
  ns=(ip netns exec c$i)
  ipcheck() {
@@ -28,10 +29,10 @@ for i in 2 3; do
  v6=$("${ns[@]}" curl -q -g -6 --noproxy '*' --max-time 12 -fsS 'https://[2606:4700:4700::1111]/cdn-cgi/trace' 2>/dev/null |sed -n 's/^ip=//p' | tr -d '\r')
  if [ "$stage" = stopped ];then
   test -z "$v6"
- elif [[ "$v6" = *:* ]];then
+ elif [[ "$v6" = *:* && "$v6" = "$expected6" ]];then
   echo "$stage c$i IPv6-TCP OK"
  else
-  echo "$stage c$i IPv6-TCP no-response"
+  echo "$stage c$i IPv6-TCP missing or wrong";exit 1
  fi
  "${ns[@]}" python3 - "$stage" <<'PY'
 import socket,sys,secrets,select,time
@@ -52,5 +53,6 @@ while time.monotonic()<limit and len(ok)<2:
    ok.add(s.family)
 print('TEST NTP replies:',sorted(x.name for x in ok))
 if sys.argv[1]=='stopped':assert not ok
+else: assert ok=={socket.AF_INET,socket.AF_INET6}, "missing live NTP response"
 PY
 done
