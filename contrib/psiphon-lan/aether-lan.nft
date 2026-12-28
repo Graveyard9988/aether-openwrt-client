@@ -10,8 +10,8 @@ chain aether_lan_redirect {
 chain aether_lan_input {
 	type filter hook input priority -10; policy accept;
 	iifname "br-lan" meta l4proto { tcp, udp } th dport 53 counter drop
-	iifname != "lo" meta l4proto { tcp, udp } th dport { 15181, 15353 } ct status != dnat counter drop
-	iifname != "br-lan" iifname != "lo" meta l4proto { tcp, udp } th dport { 15181, 15353 } counter drop
+	iifname "br-lan" ct status dnat return
+	iifname != "lo" meta l4proto { tcp, udp } th dport { 15181, 15353 } counter drop
 }
 
 chain aether_lan_guard {

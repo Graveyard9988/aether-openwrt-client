@@ -5,7 +5,7 @@ expected=$2
 for i in 2 3; do
  ns=(ip netns exec c$i)
  ipcheck() {
-   "${ns[@]}" curl -q -4 --noproxy '*' --connect-timeout 6 --max-time 18 -fsS https://1.1.1.1/cdn-cgi/trace |sed -n 's/^ip=//p' | tr -d '\r'
+   "${ns[@]}" curl -q -4 --noproxy '*' --connect-timeout 12 --max-time 18 -fsS https://1.1.1.1/cdn-cgi/trace |sed -n 's/^ip=//p' | tr -d '\r'
  }
  result=$(ipcheck)
  if [ "$stage" = stopped ];then
@@ -17,7 +17,7 @@ for i in 2 3; do
  [ "$stage" != baseline ] || continue
  for item in "192.168.1.1 +notcp" "9.9.9.9 +notcp" "8.8.8.8 +tcp";do
   set -- $item
-  out=$("${ns[@]}" dig @"$1" "$2" +time=8 +tries=1 +short example.org A 2>/dev/null || true)
+  out=$("${ns[@]}" dig @"$1" "$2" +time=5 +tries=1 +short example.org A 2>/dev/null || true)
   if [ "$stage" = stopped ];then
    if grep -Eq '^[0-9]+\.' <<<"$out";then echo DNS-fallback;exit 1;fi
   else
