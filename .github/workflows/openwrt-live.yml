@@ -51,5 +51,6 @@ jobs:
       - name: Check actual exit and history in guest
         run: |
           cp tests/live-guest.sh serve/live
+          cp tests/test-live-exits.sh serve/check
           python3 -m http.server 8124 --bind 127.0.0.1 -d serve >/dev/null 2>&1 &
           python3 tests/live-vm.py ${{ matrix.arch }}

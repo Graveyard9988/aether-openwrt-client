@@ -36,4 +36,8 @@ psiphon_mode=tunnel
 if psi_profile; then exit 1; fi
 test_psiphon_protocols='SSH bad'
 if psi_profile; then exit 1; fi
+[ "$(echo "IP: 192.0.2.1 (United States) 52ms" | parse_exit Final)" = "Final 192.0.2.1 -- 52ms" ]
+[ "$(echo "IP: 192.0.2.1 10ms" | parse_exit Final)" = "Final 192.0.2.1 -- 10ms" ]
+[ "$(echo "Psiphon: IP: 2001:db8::1 (DE) 20ms" | parse_exit Psiphon)" = "Psiphon 2001:db8::1 DE 20ms" ]
+[ -z "$(echo "IP: not-an-address (NL) 20ms" | parse_exit Final)" ]
 echo 'Dashboard, preference, pool and protocol tests passed'

@@ -2,7 +2,7 @@ import sys,os,subprocess,time,select
 a=sys.argv[1]
 arm=a!='x86_64'
 cpu={'armv7':'arm','aarch64':'aarch64','x86_64':'x86_64'}[a]
-args=['qemu-system-'+cpu,'-m','768','-smp','2','-nographic','-monitor','none','-no-reboot','-netdev','user,id=n0,ipv6=off','-device','virtio-net-pci,netdev=n0,romfile=']
+args=['qemu-system-'+cpu,'-m','768','-smp','1' if a=='armv7' else '2','-nographic','-monitor','none','-no-reboot','-netdev','user,id=n0,ipv6=off','-device','virtio-net-pci,netdev=n0,romfile=']
 if arm:
  args+=['-M','virt','-cpu','cortex-a15' if a=='armv7' else 'cortex-a57','-kernel','armv7.bin' if a=='armv7' else 'armv8.bin','-append','console=ttyAMA0']
 else:
@@ -13,7 +13,7 @@ if os.path.isdir('q'):
 p=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
 start=time.time();buf=b'';sent=False;activated=False
 try:
- while time.time()-start<750 and p.poll() is None:
+ while time.time()-start<1050 and p.poll() is None:
   if os.path.exists(a+'.in'):
    p.stdin.write(b'\r'+open(a+'.in','rb').read().strip()+b'\r');p.stdin.flush();os.remove(a+'.in')
   if not select.select([p.stdout],[],[],1)[0]:continue
