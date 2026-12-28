@@ -3,8 +3,11 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"io"
+	"net"
 	"net/netip"
 	"testing"
+	"time"
 )
 
 func TestFrame(t *testing.T) {
@@ -51,5 +54,63 @@ func TestFrame(t *testing.T) {
 func TestRejectNames(t *testing.T) {
 	if _, err := address(bytes.NewReader([]byte{3, 'a', 'b', 'c', 0, 80}), 3); err == nil {
 		t.Fatal("must not use host DNS")
+	}
+}
+
+// Two local SOCKS associations use the same destination. Return the replies
+// in reverse order and verify the gateway keeps the clients separate.
+func TestSharedChannel(t *testing.T) {
+	c, remote := net.Pipe()
+	defer remote.Close()
+	defer c.Close()
+	remote.SetDeadline(time.Now().Add(3 * time.Second))
+	g := gateway{conn: c, entries: make(map[uint16]entry), ids: make(map[flow]uint16)}
+	done := make(chan struct{})
+	go func() { g.receive(c); close(done) }()
+	socket := func() *net.UDPConn {
+		u, err := net.ListenUDP("udp4", &net.UDPAddr{IP: loopback})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { u.Close() })
+		u.SetReadDeadline(time.Now().Add(3 * time.Second))
+		return u
+	}
+	d := netip.MustParseAddrPort("[2001:db8::1]:123")
+	clients := []*net.UDPConn{socket(), socket()}
+	var frames [][]byte
+	for i, client := range clients {
+		owner := &session{socket: socket(), peer: client.LocalAddr().(*net.UDPAddr).AddrPort()}
+		go g.send(flow{owner, d}, []byte{byte(i)})
+		packet := make([]byte, 24)
+		if _, err := io.ReadFull(remote, packet); err != nil {
+			t.Fatal(err)
+		}
+		packet[2] = 0
+		frames = append(frames, packet)
+	}
+	if bytes.Equal(frames[0][3:5], frames[1][3:5]) {
+		t.Fatal("ID collision")
+	}
+	for i := 1; i >= 0; i-- {
+		if _, err := remote.Write(frames[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, client := range clients {
+		buf := make([]byte, 32)
+		n, err := client.Read(buf)
+		if err != nil || n != 23 || buf[22] != byte(i) {
+			t.Fatalf("wrong association: %d, %v", i, err)
+		}
+	}
+	remote.Close()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("stale reader")
+	}
+	if g.conn != nil || len(g.ids) != 0 || len(g.entries) != 0 {
+		t.Fatal("stale flows after disconnect")
 	}
 }

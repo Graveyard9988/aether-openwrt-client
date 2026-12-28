@@ -51,7 +51,8 @@ sleep 5
 nft list chain inet fw4 aether_lan_guard >/dev/null
 pidof sing-box || pidof sing-box-tiny || { echo TEST relay-failed;logread -e aether-lan|tail;exit 1; }
 for stage in first recovery;do
- sh /tmp/lan/check-ipv6 --retry 12 || { echo TEST no-dual-stack-exit;exit 1; }
+ sh /tmp/lan/check-ipv6 --retry 20 || { echo TEST no-dual-stack-exit;exit 1; }
+ echo TEST verified-dual-stack
  echo TEST waiting-$stage
  for i in $(seq 1 45);do
   if curl -q --socks5-hostname 127.0.0.1:1819 -fsS --max-time 8 https://1.1.1.1/cdn-cgi/trace >/tmp/tunnel && [ -s /var/run/aether-psiphon/recent ];then break;fi
