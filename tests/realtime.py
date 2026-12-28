@@ -61,7 +61,7 @@ async def echo(pc, dc, done, offer):
                 print("Janus", op, res.status, flush=True)
                 res.raise_for_status()
                 data = await res.json(content_type=None)
-                assert data["janus"] in ("success", "ack")
+                assert data["janus"] in ("success", "ack"), data.get("error")
                 return data.get("data", {}).get("id")
         session = "/" + str(await post("", "create"))
         try:
@@ -82,6 +82,7 @@ async def echo(pc, dc, done, offer):
                 assert c[2].lower()=="udp" and ipaddress.ip_address(c[4]).is_global
                 with open(Path(directory, "targets"),"a") as f:
                     print(c[4],file=f)
+            if stage=="signal": return
             await pc.setRemoteDescription(RTCSessionDescription(answer, "answer"))
             await asyncio.wait_for(done.wait(), 20)
             print(peer, "WebRTC data OK", flush=True)
@@ -89,7 +90,8 @@ async def echo(pc, dc, done, offer):
             await post(session, "destroy")
 
 async def rtc():
-    pc = RTCPeerConnection(RTCConfiguration([RTCIceServer("stun:162.159.207.1:3478")]))
+    from aiortc import RTCBundlePolicy
+    pc = RTCPeerConnection(RTCConfiguration([] if stage=="signal" else [RTCIceServer("stun:162.159.207.1:3478")], bundlePolicy=RTCBundlePolicy.MAX_BUNDLE))
     done = asyncio.Event()
     nonce = secrets.token_hex(20)
     try:
@@ -97,15 +99,16 @@ async def rtc():
         dc = pc.createDataChannel("JanusDataChannel")
         dc.on("open", lambda: dc.send(nonce))
         dc.on("message", lambda data: done.set() if isinstance(data,str) and nonce in data else None)
-        await pc.setLocalDescription(await pc.createOffer())
-        lines = pc.localDescription.sdp.splitlines()
-        candidates = [l for l in lines if l.startswith("a=candidate:") and " typ srflx " in l]
+        offer = await pc.createOffer()
+        if stage != "signal": await pc.setLocalDescription(offer)
+        lines = offer.sdp.splitlines()
+        candidates = [l for l in (pc.localDescription.sdp.splitlines() if pc.localDescription else []) if l.startswith("a=candidate:") and " typ srflx " in l]
         print(peer, "WebRTC srflx", len(candidates), flush=True)
         for l in candidates:
             assert not stopped and l.split()[4] == v4, "STUN exit mismatch"
         if stopped:
             return
-        assert candidates
+        if stage != "signal": assert candidates
         sdp = "\r\n".join(l for l in lines if not l.startswith("a=candidate:"))+"\r\n"
         sdp = sdp.replace("192.168.1."+peer, "0.0.0.0").replace("fd42:beef::"+peer, "::")
         await echo(pc, dc, done, sdp)
@@ -120,4 +123,4 @@ async def run():
         if isinstance(x, BaseException):
             raise x
 
-asyncio.run(run())
+asyncio.run(rtc() if stage=="signal" else run())
