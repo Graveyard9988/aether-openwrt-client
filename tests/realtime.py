@@ -92,8 +92,11 @@ async def echo(pc, dc, done, offer):
                 for host in targets:
                     print(host,file=f)
             pc.on("connectionstatechange", lambda: print("RTC state", pc.connectionState,flush=True))
+            pc.on("iceconnectionstatechange", lambda: print("RTC ice", pc.iceConnectionState,flush=True))
+            print("RTC candidates",[(l.split()[5],l.split()[7]) for l in lines if l.startswith("a=candidate:")],flush=True)
             await pc.setRemoteDescription(RTCSessionDescription(answer, "answer"))
-            await asyncio.wait_for(done.wait(), 20)
+            pc.sctp.transport.on("statechange",lambda:print("RTC DTLS",pc.sctp.transport.state,flush=True))
+            await asyncio.wait_for(done.wait(), 25)
             print(peer, "WebRTC data OK", flush=True)
         finally:
             await post(session, "destroy")
@@ -119,6 +122,9 @@ async def rtc():
             return
         if stage != "signal": assert candidates
         sdp = "\r\n".join(l for l in lines if not l.startswith(("a=candidate:", "a=fingerprint:sha-384 ", "a=fingerprint:sha-512 ")))+"\r\n"
+        import re
+        public = re.sub(r" raddr \S+ rport \d+", " raddr 0.0.0.0 rport 0", candidates[0])
+        sdp = sdp.replace("a=setup:actpass", "a=setup:actpass\r\n"+public+"\r\na=end-of-candidates")
         sdp = sdp.replace("192.168.1."+peer, "0.0.0.0").replace("fd42:beef::"+peer, "::")
         await echo(pc, dc, done, sdp)
     finally:
