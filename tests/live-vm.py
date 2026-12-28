@@ -17,6 +17,7 @@ def expect(pattern):
  while time.time()-start<1250 and p.poll() is None:
   m=re.search(pattern,buf)
   if m:
+   if b"TUNNEL_IP=" in buf:print(re.findall(rb"TEST trying-[A-Za-z]+",buf),flush=True)
    if pattern==b'DIAG_DONE':
     print(re.sub(r'(?:[0-9]{1,3}[.]){3}[0-9]{1,3}', 'IP',buf[:m.end()].decode(errors='replace')[-3400:]))
    buf=buf[m.end():]

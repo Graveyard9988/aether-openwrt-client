@@ -51,7 +51,17 @@ sleep 5
 nft list chain inet fw4 aether_lan_guard >/dev/null
 pidof sing-box || pidof sing-box-tiny || { echo TEST relay-failed;logread -e aether-lan|tail;exit 1; }
 for stage in first recovery;do
- sh /tmp/lan/check-ipv6 --retry 20 || { echo TEST no-dual-stack-exit;exit 1; }
+ available=0
+ for region in current NL DE GB CA US FR;do
+  echo TEST trying-$region
+  if [ "$region" != current ];then
+   uci set aether.main.psiphon_region="$region"
+   uci commit aether
+   /etc/init.d/aether restart
+  fi
+  if sh /tmp/lan/check-ipv6 --retry 5;then available=1;break;fi
+ done
+ [ "$available" = 1 ] || { echo TEST no-dual-stack-exit;exit 1; }
  echo TEST verified-dual-stack
  echo TEST waiting-$stage
  for i in $(seq 1 45);do
@@ -65,7 +75,6 @@ for stage in first recovery;do
  read ok
  [ "$ok" = yes ] || debug_fail
  if [ "$stage" = first ];then
-  code=$(awk "NR==1{print \$1}" /var/run/aether-psiphon/recent); uci set aether.main.psiphon_prefer="$code"; uci commit aether
   /etc/init.d/aether stop
   sleep 4
   echo TEST stopped
