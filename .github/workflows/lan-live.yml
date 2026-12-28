@@ -57,8 +57,21 @@ jobs:
           sudo apt-get install -y dnsutils tcpdump
           python3 -m venv /tmp/rt
           /tmp/rt/bin/pip install -q aioquic==1.3.0 aiortc==1.14.0 aiohttp
+          host=janus.conf.meetecho.com
+          openssl s_client -connect "$host:443" -servername "$host" </dev/null 2>/dev/null | openssl x509 -out leaf.pem
+          openssl x509 -in leaf.pem -issuer -dates -noout -ext authorityInfoAccess
+          url=$(openssl x509 -in leaf.pem -noout -ext authorityInfoAccess |sed -n 's/.*CA Issuers - URI://p'|head -1)
+          if [[ "$url" =~ ^https?://[a-zA-Z0-9.-]+\.(lencr.org|sectigo.com|usertrust.com|digicert.com|globalsign.com|comodoca.com|certum.pl|ssl.com|pki.goog|entrust.net|actalis.it)/ ]];then
+            curl --max-time 12 -fsS "$url" -o issuer.der
+            openssl x509 -inform DER -in issuer.der -out issuer.pem
+            openssl verify -verify_hostname "$host" -purpose sslserver -untrusted issuer.pem leaf.pem
+            openssl verify issuer.pem
+            cat /etc/ssl/certs/ca-certificates.crt issuer.pem >test-ca.pem
+          else
+            cp /etc/ssl/certs/ca-certificates.crt test-ca.pem
+          fi
+          curl --cacert test-ca.pem -fsS --max-time 10 https://janus.conf.meetecho.com/demos/settings.js |grep -E 'server *=|/janus' | tail -5 || true
           for i in 2 3;do sudo mkdir -p /etc/netns/c$i; echo nameserver 192.168.1.1 | sudo tee /etc/netns/c$i/resolv.conf;done
-          curl -fsS --max-time 10 https://janus.conf.meetecho.com/demos/settings.js |grep -E "^var server|^const server" |head -2 || true
           sudo bash tests/lan-net.sh
           python3 -m http.server 8124 --bind 127.0.0.1 -d serve >/dev/null 2>&1 &
           sudo python3 tests/live-vm.py ${{ matrix.arch }}

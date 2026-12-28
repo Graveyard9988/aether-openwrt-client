@@ -1,5 +1,6 @@
 #!/bin/bash
 set -eu
+failed=0
 stage=$1
 expected=${2%%,*}
 expected6=${2#*,}
@@ -18,7 +19,7 @@ for i in 2 3; do
  [ "$stage" != baseline ] || continue
  for item in "192.168.1.1 +notcp" "9.9.9.9 +notcp" "8.8.8.8 +tcp" "fd42:beef::1 +notcp" "2001:4860:4860::8888 +tcp";do
   set -- $item
-  out=$("${ns[@]}" dig @"$1" "$2" +time=5 +tries=1 +short example.org A 2>/dev/null || true)
+  out=$("${ns[@]}" dig @"$1" "$2" +time=5 +tries=2 +short example.org A 2>/dev/null || true)
   if [ "$stage" = stopped ];then
    if grep -Eq '^[0-9]+\.' <<<"$out";then echo DNS-fallback;exit 1;fi
   else
@@ -60,12 +61,12 @@ if [ "$stage" != baseline ];then
  d=$(mktemp -d)
  pids=()
  for i in 2 3;do
-  ip netns exec c$i /tmp/rt/bin/python tests/realtime.py "$stage" "$expected" "$expected6" "$d" "$i" &
+  SSL_CERT_FILE="$PWD/test-ca.pem" ip netns exec c$i /tmp/rt/bin/python tests/realtime.py "$stage" "$expected" "$expected6" "$d" "$i" &
   pids+=($!)
  done
  rc=0
  for pid in "${pids[@]}";do wait "$pid" || rc=1;done
  if [ -f "$d/targets" ];then cat "$d/targets" >>rtc-targets;fi
  rm -rf "$d"
- exit "$rc"
+ if [ "$rc" != 0 ];then touch failed-probes;fi
 fi

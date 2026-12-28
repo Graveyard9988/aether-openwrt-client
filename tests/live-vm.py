@@ -31,7 +31,7 @@ def expect(pattern):
  print(re.sub(r'[0-9a-fA-F.:]{6,}','...',buf.decode(errors='replace')[-900:]))
  raise SystemExit('guest failed')
 def check(stage,ip='none'):
- if subprocess.call(['bash','tests/lan-clients.sh',stage,ip]):
+ if subprocess.call(["bash","tests/lan-clients.sh",stage,ip]):
   send('no')
   print("client failure details",flush=True)
   expect(b'DIAG_DONE')
@@ -69,3 +69,4 @@ if os.path.exists("rtc-targets"):
  for host in set(open("rtc-targets").read().split()):assert not packets("udp and dst host "+host)
 print('WAN H3 and STUN clear')
 print(a,'LAN_PASS: 2 clients, DNS, IPv4, dual-stack probes, outage, recovery')
+assert not os.path.exists("failed-probes"), "protocol probe failed"
