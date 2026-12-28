@@ -109,7 +109,7 @@ async def rtc():
         if stopped:
             return
         if stage != "signal": assert candidates
-        sdp = "\r\n".join(l for l in lines if not l.startswith("a=candidate:"))+"\r\n"
+        sdp = "\r\n".join(l for l in lines if not l.startswith(("a=candidate:", "a=fingerprint:sha-384 ", "a=fingerprint:sha-512 ")))+"\r\n"
         sdp = sdp.replace("192.168.1."+peer, "0.0.0.0").replace("fd42:beef::"+peer, "::")
         await echo(pc, dc, done, sdp)
     finally:
