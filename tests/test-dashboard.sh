@@ -68,7 +68,8 @@ echo 'same-PID reconnect, duplicate polling and stale results checks passed'
 
 test -z "$(policy_notice)"
 date +%s >"$MON/policy"
-policy_notice | grep -q '^Traffic restriction:'
+monitor_main dashboard >"$MON/rendered"
+grep -q '^Traffic restriction:' "$MON/rendered"
 for value in invalid 9999999999999999 "$(( $(date +%s) + 3600 ))" "$(( $(date +%s) - 301 ))"; do
 	echo "$value" >"$MON/policy"
 	test -z "$(policy_notice)"

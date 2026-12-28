@@ -1,0 +1,27 @@
+name: Isolated TURN and dashboard tests
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.8'
+          cache: false
+      - run: |
+          sh tests/test-dashboard.sh
+          go test tools/history.go tools/history_test.go
+      - name: WebRTC via isolated TLS TURN
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends coturn
+          python3 -m venv /tmp/rt
+          /tmp/rt/bin/pip install -q aiortc==1.18.0 aioice==0.15.1
+          sudo unshare -n bash tests/turn-lab.sh
