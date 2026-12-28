@@ -48,7 +48,7 @@ jobs:
           tar xOf ac.tgz aether >serve/$A
           git clone --depth 1 --branch 2026.12.28 https://github.com/shirokhorshid/psiphon-tunnel-core.git pt
           sh tools/build-psiphon.sh pt "$goarch" serve/ps-$goarch
-          CGO_ENABLED=0 GOARCH=$goarch GOARM=7 go build -o serve/probe tests/probe.go
+          CGO_ENABLED=0 GOARCH=$goarch GOARM=7 go build -o serve/gateway contrib/psiphon-lan/udpgw/main.go
           tar cf serve/app.tar -C files .
       - name: Check two LAN clients and capture WAN
         run: |

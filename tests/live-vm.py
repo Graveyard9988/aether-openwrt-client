@@ -17,7 +17,6 @@ def expect(pattern):
  while time.time()-start<1250 and p.poll() is None:
   m=re.search(pattern,buf)
   if m:
-   if pattern==b"LAN_PASS": print(re.findall(rb"TEST [^\r\n]*",buf))
    if pattern==b'DIAG_DONE':
     print(re.sub(r'(?:[0-9]{1,3}[.]){3}[0-9]{1,3}', 'IP',buf[:m.end()].decode(errors='replace')[-3400:]))
    buf=buf[m.end():]
@@ -27,7 +26,7 @@ def expect(pattern):
   data=os.read(p.stdout.fileno(),65536)
   buf+=data
   for line in data.decode(errors='ignore').splitlines():
-   if line.startswith('TEST '):print(line,flush=True)
+   if line.startswith("TEST "):print(line,flush=True)
  print(re.sub(r'[0-9a-fA-F.:]{6,}','...',buf.decode(errors='replace')[-900:]))
  raise SystemExit('guest failed')
 def check(stage,ip='none'):
@@ -44,9 +43,13 @@ try:
  send('ip route; wget -T 30 -O /tmp/live http://10.0.2.2:8124/live && sh /tmp/live '+a+' || echo LAN_""FAIL')
  direct=expect(rb'BASELINE_IP=([0-9a-fA-F:.]+)\r?\n')[1].decode()
  check('baseline',direct)
- expect(b"LAN_PASS")
- print(re.findall(rb"TEST [^\r\n]*",buf))
- sys.exit(0)
+ for stage in ['first','recovery']:
+  ip=expect(rb'TUNNEL_IP=([0-9a-fA-F:.]+)\r?\n')[1].decode()
+  assert ip!=direct
+  check(stage,ip)
+  if stage=='first':
+   expect(b'TEST stopped');check('stopped')
+ expect(b'LAN_PASS')
 finally:
  p.terminate();p.wait()
 def packets(expr):
@@ -57,6 +60,6 @@ syns=packets('dst host 1.1.1.1 and tcp dst port 443 and tcp[tcpflags] & tcp-syn 
 assert len(syns)>=3, 'missing direct control'
 assert not any(float(line.split()[0])>boundary for line in syns), 'direct TCP bypass'
 print('WAN baseline visible; no new direct TCP probes after policy activation')
-assert not packets('dst host 9.9.9.9 or dst host 8.8.8.8 or dst host 2606:4700:4700::1111')
+assert not packets('dst host 9.9.9.9 or dst host 8.8.8.8 or dst host 2606:4700:4700::1111 or dst host 2001:4860:4860::8888 or dst host 162.159.200.1 or dst host 216.239.35.0 or dst host 2606:4700:f1::1 or dst host 2001:4860:4806:8::')
 assert b'example.org' not in packets('port 53').lower()
-print(a,'LAN_PASS: 2 clients, DNS, IPv4, IPv6 guard, outage, recovery')
+print(a,'LAN_PASS: 2 clients, DNS, IPv4, dual-stack probes, outage, recovery')

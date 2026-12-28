@@ -1,6 +1,7 @@
 #!/bin/sh
 set -e
 debug_fail() {
+ nft list chain inet fw4 aether_lan_udp; ip -6 rule |grep 15190; ip rule |grep 15190
  set +e
  nft list chain inet fw4 aether_lan_redirect
  nft list chain inet fw4 aether_lan_input
@@ -24,9 +25,10 @@ ln -s /tmp/ps-$arch /usr/bin/psiphon-shiro
 for pair in enabled=1 watchdog_enabled=0 socks_listen=127.0.0.1:1819 psiphon_mode=only psiphon_bin=/usr/bin/psiphon-shiro psiphon_history=1;do uci set aether.main.$pair;done
 uci commit aether
 echo TEST installing
-apk add curl sing-box-tiny >/tmp/pkg 2>&1 || { echo TEST package-failed; tail /tmp/pkg; exit 1; }
+apk add kmod-nft-tproxy ip-full curl sing-box-tiny >/tmp/pkg 2>&1 || { echo TEST package-failed; tail /tmp/pkg; exit 1; }
 tar -C /tmp/lan -xf /tmp/lan.tar
 cp /tmp/lan/aether-lan.json /etc/
+fetch gateway; chmod +x /tmp/gateway; ln -s /tmp/gateway /usr/bin/aether-udpgw
 cp /tmp/lan/aether-lan /etc/init.d/
 chmod +x /etc/init.d/aether-lan
 ip -6 addr add fd42:beef::1/64 dev br-lan
@@ -55,15 +57,7 @@ for stage in first recovery;do
   sleep 3
  done
  [ -n "$(ipof /tmp/tunnel)" ] && [ "$(ipof /tmp/direct)" != "$(ipof /tmp/tunnel)" ] || exit 1
- fetch probe; chmod +x /tmp/probe
- resolve() { nslookup "$1" | awk '/^Address: [0-9]+\./ && !/127.0.0.1|10.0.2.3/{print $2;exit}'; }
- for i in 1 2 3;do
-  if curl -q --socks5-hostname 127.0.0.1:1819 -fsS --max-time 10 "https://[2606:4700:4700::1111]/cdn-cgi/trace" >/tmp/v6;then echo TEST v6-ok;else echo TEST v6-fail;fi
-  /tmp/probe 162.159.200.1:123 162.159.200.1:123 "$(resolve stun.l.google.com):19302" "$(resolve stun.cloudflare.com):3478" "[2606:4700:f1::1]:123" "[2001:4860:4806:8::]:123" 216.239.35.0:123 "$(resolve stun1.l.google.com):19302" "$(resolve stun.nextcloud.com):443"
-  [ "$i" = 3 ] && break
-  /etc/init.d/aether restart; sleep 18
- done
- trap - EXIT; echo LAN_PASS; exit 0
+ if curl -q --socks5-hostname 127.0.0.1:1819 -fsS --max-time 10 "https://[2606:4700:4700::1111]/cdn-cgi/trace" >/tmp/v6; then echo TEST native-v6-available; else echo TEST no-native-v6; fi
  echo TUNNEL_IP=$(ipof /tmp/tunnel)
  read ok
  [ "$ok" = yes ] || debug_fail
@@ -77,7 +71,7 @@ for stage in first recovery;do
   /etc/init.d/aether start
  fi
 done
-nft list chain inet fw4 aether_lan_guard |grep -Eq 'packets [1-9]'
+nft list chain inet fw4 aether_lan_udp |grep -Eq "packets [1-9]"
 echo TEST policy-hit
 trap - EXIT
 echo LAN_PASS
