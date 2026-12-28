@@ -6,18 +6,15 @@ from aioice.ice import TransportPolicy
 # aiortc lacks an iceTransportPolicy setting. Exclude host sockets from
 # the TURN client's checklist as well as filtering its advertised candidates.
 original = Connection.get_component_candidates
-async def gather(self, *args, **kwargs):
+async def gather(self, component, addresses, timeout=5):
     if not self.turn_server:
-        return await original(self, *args, **kwargs)
+        return await original(self, component, ["10.77.0.2"], timeout)
     assert self.turn_ssl and self.turn_transport == "tcp"
     self._transport_policy = TransportPolicy.RELAY
-    candidates = await original(self, *args, **kwargs)
-    for protocol in self._protocols[:]:
-        if protocol.local_candidate.type != "relay":
-            self._protocols.remove(protocol)
-            await protocol.close()
-    return [c for c in candidates if c.type == "relay"]
+    return await original(self, component, [], timeout)
 Connection.get_component_candidates = gather
+import logging
+logging.basicConfig(level=logging.INFO)
 
 async def trial(online):
     relay = RTCIceServer("turns:10.77.0.1:443?transport=tcp","lab",os.environ['LAB_PASS'])

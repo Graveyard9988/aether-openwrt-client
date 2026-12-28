@@ -3,6 +3,7 @@ set -euo pipefail
 ip link set lo up
 ip link add lab0 type dummy
 ip addr add 10.77.0.1/24 dev lab0
+ip addr add 10.77.0.2/24 dev lab0
 ip link set lab0 up
 test -z "$(ip route show default)"
 D=$(mktemp -d)
@@ -33,8 +34,8 @@ turnserver -c "$D/config" >"$D/log" 2>&1 &
 pid=$!
 sleep 2
 openssl s_client -connect 10.77.0.1:443 -verify_ip 10.77.0.1 -verify_return_error -CAfile "$SSL_CERT_FILE" </dev/null >/dev/null
-ONLINE=1 /tmp/rt/bin/python tests/turn.py
+timeout 45 env ONLINE=1 /tmp/rt/bin/python tests/turn.py
 kill "$pid"
 wait "$pid" || :
 pid=''
-ONLINE=0 /tmp/rt/bin/python tests/turn.py
+timeout 20 env ONLINE=0 /tmp/rt/bin/python tests/turn.py
