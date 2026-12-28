@@ -51,11 +51,14 @@ jobs:
           sed -i '/if _, err := g.conn.Write(frame/,/^}/ { /^}/i\	if g.conn != nil && f.dest.Port() >= 30000 { log.Print("RTC-DIAG write OK") }
           }' contrib/psiphon-lan/udpgw/main.go
           sed -i '/if b := response(buf/i\	\t\tif e.dest.Port() >= 30000 { log.Print("RTC-DIAG reply") }' contrib/psiphon-lan/udpgw/main.go
+          sed -i '/if g.conn != nil && f.dest.Port()/i\ if f.dest.Port() == 3478 {log.Print("STUN-DIAG sent")}
+          ' contrib/psiphon-lan/udpgw/main.go
           CGO_ENABLED=0 GOARCH=$goarch GOARM=7 go build -o serve/gateway contrib/psiphon-lan/udpgw/main.go
           tar cf serve/app.tar -C files .
       - name: Check two LAN clients and capture WAN
         run: |
           cp tests/live-guest.sh serve/live
+          sed -i '/aether-udpgw$/a procd_set_param stderr 1' contrib/psiphon-lan/aether-lan
           tar cf serve/lan.tar -C contrib/psiphon-lan .
           sudo apt-get install -y dnsutils tcpdump
           python3 -m venv /tmp/rt

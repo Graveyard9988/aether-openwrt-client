@@ -5,6 +5,7 @@ args=['qemu-system-'+cpu,'-m','1024','-smp','1' if a=='armv7' else '2','-nograph
  '-netdev','tap,id=lan,ifname=tap0,script=no,downscript=no','-device','virtio-net-pci,netdev=lan,mac=52:54:00:11:22:01,romfile=',
  '-netdev','user,id=wan','-device','virtio-net-pci,netdev=wan,mac=52:54:00:11:22:02,romfile=',
  '-object','filter-dump,id=capture,netdev=wan,file=wan.pcap']
+args+=['-object','filter-dump,id=lanpcap,netdev=lan,file=lan.pcap']
 if a!='x86_64':
  args+=['-M','virt','-cpu','cortex-a15' if a=='armv7' else 'cortex-a57','-kernel','armv7.bin' if a=='armv7' else 'armv8.bin','-append','console=ttyAMA0']
 else:args+=['-vga','none','-cpu','max','-drive','file=fresh,format=raw,if=virtio']
@@ -57,6 +58,7 @@ finally:
  p.terminate();p.wait()
 def packets(expr):
  return subprocess.check_output(['tcpdump','-tt','-nn','-r','wan.pcap',expr],stderr=subprocess.DEVNULL)
+print("LAN high UDP count",len(subprocess.check_output(["tcpdump","-nn","-r","lan.pcap","udp and src net 192.168.1.0/24 and dst portrange 30000-65535"],stderr=subprocess.DEVNULL).splitlines()))
 boundary=float(packets("dst host 10.0.2.2 and tcp dst port 8124 and tcp[tcpflags] & tcp-syn != 0").splitlines()[-1].split()[0])
 # Count only new connections. Ignore delayed teardown of baseline sessions.
 syns=packets('dst host 1.1.1.1 and tcp dst port 443 and tcp[tcpflags] & tcp-syn != 0').splitlines()

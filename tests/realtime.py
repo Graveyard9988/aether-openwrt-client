@@ -121,10 +121,20 @@ async def rtc():
         if stopped:
             return
         if stage != "signal": assert candidates
+        if peer == "3":
+            await pc.close()
+            pc = RTCPeerConnection(RTCConfiguration([], bundlePolicy=RTCBundlePolicy.MAX_BUNDLE))
+            pc.addTransceiver("audio", direction="sendrecv")
+            dc = pc.createDataChannel("JanusDataChannel")
+            dc.on("open", lambda: dc.send(nonce))
+            dc.on("message", lambda data: done.set() if isinstance(data,str) and nonce in data else None)
+            offer = await pc.createOffer()
+            await pc.setLocalDescription(offer)
+            lines = offer.sdp.splitlines()
         sdp = "\r\n".join(l for l in lines if not l.startswith(("a=candidate:", "a=fingerprint:sha-384 ", "a=fingerprint:sha-512 ")))+"\r\n"
         import re
         public = re.sub(r" raddr \S+ rport \d+", " raddr 0.0.0.0 rport 0", candidates[0])
-        sdp = sdp.replace("a=setup:actpass", "a=setup:actpass\r\n"+public+"\r\na=end-of-candidates")
+        if peer=="2": sdp = sdp.replace("a=setup:actpass", "a=setup:actpass\r\n"+public+"\r\na=end-of-candidates")
         sdp = sdp.replace("192.168.1."+peer, "0.0.0.0").replace("fd42:beef::"+peer, "::")
         await echo(pc, dc, done, sdp)
     finally:
