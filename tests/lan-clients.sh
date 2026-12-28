@@ -56,3 +56,15 @@ if sys.argv[1]=='stopped':assert not ok
 else: assert ok=={socket.AF_INET,socket.AF_INET6}, "missing live NTP response"
 PY
 done
+if [ "$stage" != baseline ];then
+ d=$(mktemp -d)
+ pids=()
+ for i in 2 3;do
+  ip netns exec c$i /tmp/rt/bin/python tests/realtime.py "$stage" "$expected" "$expected6" "$d" "$i" &
+  pids+=($!)
+ done
+ rc=0
+ for pid in "${pids[@]}";do wait "$pid" || rc=1;done
+ rm -rf "$d"
+ exit "$rc"
+fi

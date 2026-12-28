@@ -55,6 +55,8 @@ jobs:
           cp tests/live-guest.sh serve/live
           tar cf serve/lan.tar -C contrib/psiphon-lan .
           sudo apt-get install -y dnsutils tcpdump
+          python3 -m venv /tmp/rt
+          /tmp/rt/bin/pip install -q aioquic==1.3.0 aiortc==1.14.0
           sudo bash tests/lan-net.sh
           python3 -m http.server 8124 --bind 127.0.0.1 -d serve >/dev/null 2>&1 &
           sudo python3 tests/live-vm.py ${{ matrix.arch }}
