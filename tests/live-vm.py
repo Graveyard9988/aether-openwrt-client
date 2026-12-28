@@ -68,5 +68,6 @@ assert not packets('udp and (dst host 1.1.1.1 or dst port 3478 or dst port 19302
 if os.path.exists("rtc-targets"):
  for host in set(open("rtc-targets").read().split()):assert not packets("udp and dst host "+host)
 print('WAN H3 and STUN clear')
-print(a,'LAN_PASS: 2 clients, DNS, IPv4, dual-stack probes, outage, recovery')
+
 assert not os.path.exists("failed-probes"), "protocol probe failed"
+print(a, "LAN_PASS: two clients, dual-stack H3, ICE, WebRTC echo, DNS, outage and recovery")

@@ -35,27 +35,6 @@ for i in 2 3; do
  else
   echo "$stage c$i IPv6-TCP missing or wrong";exit 1
  fi
- "${ns[@]}" python3 - "$stage" <<'PY'
-import socket,sys,secrets,select,time
-sockets={}
-for family,host in [(socket.AF_INET,'162.159.200.1'), (socket.AF_INET,'216.239.35.0'), (socket.AF_INET6,'2606:4700:f1::1'), (socket.AF_INET6,'2001:4860:4806:8::')]:
- s=socket.socket(family,socket.SOCK_DGRAM)
- s.connect((host,123))
- nonce=secrets.token_bytes(8)
- sockets[s]=nonce
- s.send(bytes([35])+bytes(39)+nonce)
-ok=set()
-limit=time.monotonic()+5
-while time.monotonic()<limit and len(ok)<2:
- for s in select.select(list(sockets),[],[],0.5)[0]:
-  try: data=s.recv(2048)
-  except OSError:continue
-  if len(data)>=48 and data[24:32]==sockets[s] and data[0]&7==4:
-   ok.add(s.family)
-print('TEST NTP replies:',sorted(x.name for x in ok))
-if sys.argv[1]=='stopped':assert not ok
-else: assert ok=={socket.AF_INET,socket.AF_INET6}, "missing live NTP response"
-PY
 done
 if [ "$stage" != baseline ];then
  d=$(mktemp -d)

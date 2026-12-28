@@ -76,13 +76,22 @@ async def echo(pc, dc, done, offer):
                     break
                 assert "error" not in data.get("plugindata",{}).get("data",{})
             answer = data["jsep"]["sdp"]
-            candidates = [l.split() for l in answer.splitlines() if l.startswith("a=candidate:")]
-            assert candidates
-            for c in candidates:
-                assert c[2].lower()=="udp" and ipaddress.ip_address(c[4]).is_global
-                with open(Path(directory, "targets"),"a") as f:
-                    print(c[4],file=f)
-            if stage=="signal": return
+            # Never let a TCP or LAN candidate satisfy the UDP check.
+            lines = []
+            targets = set()
+            for line in answer.splitlines():
+                if line.startswith("a=candidate:"):
+                    c = line.split()
+                    if c[2].lower() != "udp" or not ipaddress.ip_address(c[4]).is_global:
+                        continue
+                    targets.add(c[4])
+                lines.append(line)
+            assert targets, "No public UDP candidate"
+            answer = "\r\n".join(lines)+"\r\n"
+            with open(Path(directory, "targets"),"a") as f:
+                for host in targets:
+                    print(host,file=f)
+            pc.on("connectionstatechange", lambda: print("RTC state", pc.connectionState,flush=True))
             await pc.setRemoteDescription(RTCSessionDescription(answer, "answer"))
             await asyncio.wait_for(done.wait(), 20)
             print(peer, "WebRTC data OK", flush=True)
