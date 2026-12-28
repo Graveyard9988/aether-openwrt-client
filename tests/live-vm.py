@@ -17,11 +17,13 @@ def expect(pattern):
  while time.time()-start<1250 and p.poll() is None:
   m=re.search(pattern,buf)
   if m:
+   for counter in re.findall(rb"UDPGW-writes-\d+-replies-\d+",buf[:m.end()]):print(counter.decode(),flush=True)
    if b"TUNNEL_IP=" in buf:print(re.findall(rb"TEST trying-[A-Za-z]+",buf),flush=True)
    if pattern==b'DIAG_DONE':
     print(re.sub(r'(?:[0-9]{1,3}[.]){3}[0-9]{1,3}', 'IP',buf[:m.end()].decode(errors='replace')[-3400:]))
    buf=buf[m.end():]
    return m
+
   if b"LAN_FAIL" in buf:break
   if not select.select([p.stdout],[],[],2)[0]:continue
   data=os.read(p.stdout.fileno(),65536)
