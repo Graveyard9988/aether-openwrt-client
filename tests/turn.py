@@ -18,6 +18,14 @@ logging.basicConfig(level=logging.INFO)
 for name in ['aiortc.rtcdtlstransport','aiortc.rtcsctptransport','aiortc.rtcdatachannel']:
     logging.getLogger(name).setLevel(logging.DEBUG)
 
+import aioice.turn
+from aioice.ice import StunProtocol
+orig = StunProtocol.datagram_received
+def rx(self, data, addr):
+    if data and 19 < data[0] < 64:
+        print("dtls rx",self.local_candidate.type,len(data),flush=True)
+    return orig(self,data,addr)
+StunProtocol.datagram_received = rx
 async def trial(online):
     relay = RTCIceServer("turns:10.77.0.1:443?transport=tcp","lab",os.environ['LAB_PASS'])
     a = RTCPeerConnection(RTCConfiguration([relay]))
@@ -41,7 +49,9 @@ async def trial(online):
             return
         assert candidates and all(' typ relay ' in s for s in candidates)
         await b.setRemoteDescription(a.localDescription)
-        await b.setLocalDescription(await b.createAnswer())
+        answer = await b.createAnswer()
+        answer.sdp = answer.sdp.replace("a=setup:active","a=setup:passive")
+        await b.setLocalDescription(answer)
         await a.setRemoteDescription(b.localDescription)
         await asyncio.wait_for(opened.wait(), 20)
         print("Channel open",flush=True)
