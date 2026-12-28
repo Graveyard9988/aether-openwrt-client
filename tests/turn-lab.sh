@@ -34,14 +34,7 @@ turnserver -c "$D/config" >"$D/log" 2>&1 &
 pid=$!
 sleep 2
 openssl s_client -connect 10.77.0.1:443 -verify_ip 10.77.0.1 -verify_return_error -CAfile "$SSL_CERT_FILE" </dev/null >/dev/null
-tcpdump -i lo -nn -l udp >"$D/udp" 2>/dev/null &
-cap=$!
-sleep 1
-rc=0
-timeout 45 env ONLINE=1 /tmp/rt/bin/python tests/turn.py || rc=$?
-kill "$cap" || :
-head -20 "$D/udp"
-if [ "$rc" != 0 ];then exit "$rc";fi
+timeout 45 env ONLINE=1 /tmp/rt/bin/python tests/turn.py
 kill "$pid"
 wait "$pid" || :
 pid=''
