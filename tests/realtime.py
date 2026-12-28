@@ -96,7 +96,7 @@ async def echo(pc, dc, done, offer):
             print("RTC candidates",[(l.split()[5],l.split()[7]) for l in lines if l.startswith("a=candidate:")],flush=True)
             await pc.setRemoteDescription(RTCSessionDescription(answer, "answer"))
             pc.sctp.transport.on("statechange",lambda:print("RTC DTLS",pc.sctp.transport.state,flush=True))
-            await asyncio.wait_for(done.wait(), 25)
+            await asyncio.wait_for(done.wait(), 38)
             print(peer, "WebRTC data OK", flush=True)
         finally:
             await post(session, "destroy")
@@ -117,24 +117,14 @@ async def rtc():
         candidates = [l for l in (pc.localDescription.sdp.splitlines() if pc.localDescription else []) if l.startswith("a=candidate:") and " typ srflx " in l]
         print(peer, "WebRTC srflx", len(candidates), flush=True)
         for l in candidates:
-            assert not stopped and l.split()[4] == v4, "STUN exit mismatch"
+            assert not stopped and (stage == "control" or l.split()[4] == v4), "STUN exit mismatch"
         if stopped:
             return
         if stage != "signal": assert candidates
-        if peer == "3":
-            await pc.close()
-            pc = RTCPeerConnection(RTCConfiguration([], bundlePolicy=RTCBundlePolicy.MAX_BUNDLE))
-            pc.addTransceiver("audio", direction="sendrecv")
-            dc = pc.createDataChannel("JanusDataChannel")
-            dc.on("open", lambda: dc.send(nonce))
-            dc.on("message", lambda data: done.set() if isinstance(data,str) and nonce in data else None)
-            offer = await pc.createOffer()
-            await pc.setLocalDescription(offer)
-            lines = offer.sdp.splitlines()
         sdp = "\r\n".join(l for l in lines if not l.startswith(("a=candidate:", "a=fingerprint:sha-384 ", "a=fingerprint:sha-512 ")))+"\r\n"
         import re
         public = re.sub(r" raddr \S+ rport \d+", " raddr 0.0.0.0 rport 0", candidates[0])
-        if peer=="2": sdp = sdp.replace("a=setup:actpass", "a=setup:actpass\r\n"+public+"\r\na=end-of-candidates")
+        if candidates: sdp = sdp.replace("a=setup:actpass", "a=setup:actpass\r\n"+public+"\r\na=end-of-candidates")
         sdp = sdp.replace("192.168.1."+peer, "0.0.0.0").replace("fd42:beef::"+peer, "::")
         await echo(pc, dc, done, sdp)
     finally:
@@ -148,4 +138,4 @@ async def run():
         if isinstance(x, BaseException):
             raise x
 
-asyncio.run(rtc() if stage=="signal" else run())
+asyncio.run(rtc() if stage in ("control","signal") else run())

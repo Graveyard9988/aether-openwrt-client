@@ -76,5 +76,9 @@ if os.path.exists("rtc-targets"):
  for host in set(open("rtc-targets").read().split()):assert not packets("udp and dst host "+host)
 print('WAN H3 and STUN clear')
 
+import tempfile
+with tempfile.TemporaryDirectory() as d:
+ result=subprocess.run(['/tmp/rt/bin/python','tests/realtime.py','control','-','-',d,'2'],env=dict(os.environ,SSL_CERT_FILE=os.path.abspath('test-ca.pem')),timeout=90)
+ print('Independent runner Janus echo:',result.returncode,flush=True)
 assert not os.path.exists("failed-probes"), "protocol probe failed"
 print(a, "LAN_PASS: two clients, dual-stack H3, ICE, WebRTC echo, DNS, outage and recovery")
