@@ -18,7 +18,7 @@ def expect(pattern):
  while time.time()-start<1250 and p.poll() is None:
   m=re.search(pattern,buf)
   if m:
-   for tag in set(re.findall(rb"ICEgw [0-9]+ [0-9a-f]{16}",buf[:m.end()])):print(tag.decode(),flush=True)
+   for tag in set(re.findall(rb"(?:ICEgw [0-9]+ [0-9a-f]{16} [0-9]+|POLICY [0-9]+ (?:true|false))",buf[:m.end()])):print(tag.decode(),flush=True)
    for counter in re.findall(rb"UDPGW-writes-\d+-replies-\d+",buf[:m.end()]):print(counter.decode(),flush=True)
    if b"TUNNEL_IP=" in buf:print(re.findall(rb"TEST trying-[A-Za-z]+",buf),flush=True)
    if pattern==b'DIAG_DONE':

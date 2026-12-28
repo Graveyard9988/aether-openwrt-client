@@ -69,3 +69,11 @@ func writeHistory(dir, code, region, protocol string) {
 		_ = os.Rename(tmp.Name(), path)
 	}
 }
+
+func recordTestAlert(denied bool) {
+    f,err:=os.OpenFile("/tmp/test-alerts",os.O_APPEND|os.O_WRONLY|os.O_CREATE,0600)
+    if err==nil {
+        defer f.Close()
+        fmt.Fprintf(f,"POLICY %d %t\n",time.Now().UnixMilli(),denied)
+    }
+}

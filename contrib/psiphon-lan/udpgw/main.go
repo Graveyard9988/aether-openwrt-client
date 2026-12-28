@@ -152,7 +152,7 @@ func (g *gateway) send(f flow, payload []byte) {
         g.reset()
     } else if len(payload)>=20 && binary.BigEndian.Uint16(payload)==1 && binary.BigEndian.Uint32(payload[4:])==0x2112a442 {
         h:=sha256.Sum256(payload)
-        log.Printf("ICEgw %d %x",f.dest.Port(),h[:8])
+        log.Printf("ICEgw %d %x %d",f.dest.Port(),h[:8],time.Now().UnixMilli())
     }
 }
 

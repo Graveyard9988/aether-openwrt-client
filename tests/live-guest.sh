@@ -73,6 +73,7 @@ for stage in first recovery;do
  echo TEST native-v6-available
  echo TUNNEL_IP=$(ipof /tmp/tunnel),$(ipof /tmp/v6)
  read ok
+ if [ -f /tmp/test-alerts ];then cat /tmp/test-alerts;else echo TEST no-alert;fi
  logread | grep "ICEgw " | sed "s/.*ICEgw /ICEgw /" | sort -u
  echo TEST STUN-DIAG-$(logread |grep -c "STUN-DIAG sent")
  echo TEST UDPGW-writes-$(logread |grep -c "RTC-DIAG write")-replies-$(logread |grep -c "RTC-DIAG reply")
