@@ -65,6 +65,7 @@ if [ "$stage" != baseline ];then
  done
  rc=0
  for pid in "${pids[@]}";do wait "$pid" || rc=1;done
+ if [ -f "$d/targets" ];then cat "$d/targets" >>rtc-targets;fi
  rm -rf "$d"
  exit "$rc"
 fi

@@ -51,54 +51,70 @@ async def h3(host, expected):
             print(peer, host, "no QUIC response", flush=True)
     assert stopped
 
+async def echo(pc, dc, done, offer):
+    import aiohttp, ipaddress
+    base = "https://janus.conf.meetecho.com/janus"
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=12)) as client:
+        async def post(path, op, **params):
+            params.update(janus=op, transaction=secrets.token_hex(8))
+            async with client.post(base+path, json=params, allow_redirects=False) as res:
+                print("Janus", op, res.status, flush=True)
+                res.raise_for_status()
+                data = await res.json(content_type=None)
+                assert data["janus"] in ("success", "ack")
+                return data.get("data", {}).get("id")
+        session = "/" + str(await post("", "create"))
+        try:
+            handle = await post(session, "attach", plugin="janus.plugin.echotest")
+            await post(session+"/"+str(handle), "message", body={"audio":True,"video":False},
+                       jsep={"type":"offer","sdp":offer,"trickle":False})
+            while True:
+                async with client.get(base+session) as response:
+                    data = await response.json(content_type=None)
+                print("Janus", data.get("janus"), flush=True)
+                if "jsep" in data:
+                    break
+                assert "error" not in data.get("plugindata",{}).get("data",{})
+            answer = data["jsep"]["sdp"]
+            candidates = [l.split() for l in answer.splitlines() if l.startswith("a=candidate:")]
+            assert candidates
+            for c in candidates:
+                assert c[2].lower()=="udp" and ipaddress.ip_address(c[4]).is_global
+                with open(Path(directory, "targets"),"a") as f:
+                    print(c[4],file=f)
+            await pc.setRemoteDescription(RTCSessionDescription(answer, "answer"))
+            await asyncio.wait_for(done.wait(), 20)
+            print(peer, "WebRTC data OK", flush=True)
+        finally:
+            await post(session, "destroy")
+
 async def rtc():
     pc = RTCPeerConnection(RTCConfiguration([RTCIceServer("stun:162.159.207.1:3478")]))
     done = asyncio.Event()
-    nonce = secrets.token_bytes(32)
-    @pc.on("datachannel")
-    def channel(dc):
-        @dc.on("message")
-        def echo(data):
-            dc.send(data)
-            done.set()
-    async def receive(kind):
-        path = Path(directory, kind)
-        while not path.exists():
-            await asyncio.sleep(.1)
-        await pc.setRemoteDescription(RTCSessionDescription(path.read_text(), kind))
+    nonce = secrets.token_hex(20)
     try:
-        if peer == "2":
-            dc = pc.createDataChannel("probe")
-            dc.on("open", lambda: dc.send(nonce))
-            dc.on("message", lambda data: done.set() if data == nonce else None)
-            desc = await pc.createOffer()
-        else:
-            await receive("offer")
-            desc = await pc.createAnswer()
-        await pc.setLocalDescription(desc)
+        pc.addTransceiver("audio", direction="sendrecv")
+        dc = pc.createDataChannel("JanusDataChannel")
+        dc.on("open", lambda: dc.send(nonce))
+        dc.on("message", lambda data: done.set() if isinstance(data,str) and nonce in data else None)
+        await pc.setLocalDescription(await pc.createOffer())
         lines = pc.localDescription.sdp.splitlines()
         candidates = [l for l in lines if l.startswith("a=candidate:") and " typ srflx " in l]
         print(peer, "WebRTC srflx", len(candidates), flush=True)
         for l in candidates:
             assert not stopped and l.split()[4] == v4, "STUN exit mismatch"
-        sdp = "\r\n".join(l for l in lines if not l.startswith("a=candidate:") or l in candidates)+"\r\n"
-        tmp = Path(directory, peer)
-        tmp.write_text(sdp)
-        tmp.rename(Path(directory, desc.type))
-        if peer == "2":
-            await receive("answer")
         if stopped:
             return
         assert candidates
-        await asyncio.wait_for(done.wait(), 18)
-        print(peer, "WebRTC data OK", flush=True)
-        await asyncio.sleep(1)
+        sdp = "\r\n".join(l for l in lines if not l.startswith("a=candidate:"))+"\r\n"
+        sdp = sdp.replace("192.168.1."+peer, "0.0.0.0").replace("fd42:beef::"+peer, "::")
+        await echo(pc, dc, done, sdp)
     finally:
         await pc.close()
 
 async def run():
     results = await asyncio.gather(h3("1.1.1.1", v4), h3("2606:4700:4700::1111", v6),
-                                   asyncio.wait_for(rtc(), 40), return_exceptions=True)
+                                   asyncio.wait_for(rtc(), 70), return_exceptions=True)
     print(peer, stage, [type(x).__name__ for x in results], flush=True)
     for x in results:
         if isinstance(x, BaseException):

@@ -63,6 +63,9 @@ assert not any(float(line.split()[0])>boundary for line in syns), 'direct TCP by
 print('WAN baseline visible; no new direct TCP probes after policy activation')
 assert not packets('dst host 9.9.9.9 or dst host 8.8.8.8 or dst host 2606:4700:4700::1111 or dst host 2001:4860:4860::8888 or dst host 162.159.200.1 or dst host 216.239.35.0 or dst host 2606:4700:f1::1 or dst host 2001:4860:4806:8::')
 assert b'example.org' not in packets('port 53').lower()
+assert b"janus.conf.meetecho.com" not in packets("port 53").lower()
 assert not packets('udp and (dst host 1.1.1.1 or dst port 3478 or dst port 19302)')
+if os.path.exists("rtc-targets"):
+ for host in set(open("rtc-targets").read().split()):assert not packets("udp and dst host "+host)
 print('WAN H3 and STUN clear')
 print(a,'LAN_PASS: 2 clients, DNS, IPv4, dual-stack probes, outage, recovery')
