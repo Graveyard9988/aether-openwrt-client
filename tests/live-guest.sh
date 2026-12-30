@@ -25,6 +25,11 @@ ln -s /tmp/ps-$arch /usr/bin/psiphon-shiro
 for pair in enabled=1 watchdog_enabled=0 socks_listen=127.0.0.1:1819 psiphon_mode=only psiphon_bin=/usr/bin/psiphon-shiro psiphon_history=1;do uci set aether.main.$pair;done
 uci commit aether
 echo TEST installing
+for attempt in 1 2 3;do
+ if apk add kmod-nft-tproxy ip-full curl sing-box-tiny >/tmp/pkg 2>&1 && { [ -x /usr/bin/sing-box ] || [ -x /usr/bin/sing-box-tiny ]; };then break;fi
+ apk fix sing-box-tiny >>/tmp/pkg 2>&1 || :
+ sleep 3
+done
 apk add kmod-nft-tproxy ip-full curl sing-box-tiny >/tmp/pkg 2>&1 || { echo TEST package-failed; tail /tmp/pkg; exit 1; }
 tar -C /tmp/lan -xf /tmp/lan.tar
 cp /tmp/lan/aether-lan.json /etc/

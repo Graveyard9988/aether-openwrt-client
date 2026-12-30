@@ -1,7 +1,6 @@
 name: Strict PR26 regression tests
 on:
-  push:
-    branches: [ci/strict-pr26-86815]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -12,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 3
+          fetch-depth: 5
       - run: |
           git ls-tree -r 86815f90502ef47ea0463dfe4586774c74129070 | grep -E 'validate.sh|monitor.sh|udpgw/|test-dashboard|test-lan-profile|init.d/aether|check-ipv6'
           sudo apt-get update -qq

@@ -61,6 +61,9 @@ syns=packets('dst host 1.1.1.1 and tcp dst port 443 and tcp[tcpflags] & tcp-syn 
 assert len(syns)>=3, 'missing direct control'
 assert not any(float(line.split()[0])>boundary for line in syns), 'direct TCP bypass'
 print('WAN baseline visible; no new direct TCP probes after policy activation')
+for dst in ['9.9.9.9','8.8.8.8','2606:4700:4700::1111','2001:4860:4860::8888','162.159.200.1','216.239.35.0','2606:4700:f1::1','2001:4860:4806:8::']:
+ for line in packets("dst host "+dst).splitlines()[:6]:
+  print('WAN diagnostic',dst,round(float(line.split()[0])-boundary,2),line.split(b" > ")[-1][:55])
 assert not packets('dst host 9.9.9.9 or dst host 8.8.8.8 or dst host 2606:4700:4700::1111 or dst host 2001:4860:4860::8888 or dst host 162.159.200.1 or dst host 216.239.35.0 or dst host 2606:4700:f1::1 or dst host 2001:4860:4806:8::')
 assert b'example.org' not in packets('port 53').lower()
 print(a,'LAN_PASS: 2 clients, DNS, IPv4, dual-stack probes, outage, recovery')
