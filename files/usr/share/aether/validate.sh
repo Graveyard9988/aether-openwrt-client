@@ -713,3 +713,10 @@ prepare_tor_options() {
 	done
 	return 0
 }
+
+# Recheck when Aether itself restarts: the LAN proxy may still be running.
+lan_profile_compatible() {
+	nft list chain inet fw4 aether_lan_guard >/dev/null 2>&1 || return 0
+	[ "$1" = generated ] && [ "$2" = only ] &&
+		[ "$3" = 127.0.0.1:1819 ] && [ "$4" = 1 ]
+}
