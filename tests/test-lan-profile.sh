@@ -32,3 +32,12 @@ if AETHER_IPV6_TRIED='BAD!' psi_profile; then exit 1; fi
 psi_profile
 grep -Fq '"AvoidedServerEntryHashes":["XYZ789"]' "$PSI_RUNTIME/profile.json"
 echo 'Temporary IPv6 retry, deduplication and reset passed'
+
+AETHER_IPV6_TRIED=ABC123 psi_profile
+grep -Fq '"PreferredServerEntryHashes":[]' "$PSI_RUNTIME/profile.json"
+grep -Fq '"AvoidedServerEntryHashes":["XYZ789","ABC123"]' "$PSI_RUNTIME/profile.json"
+psi_profile
+grep -Fq '"PreferredServerEntryHashes":["ABC123"]' "$PSI_RUNTIME/profile.json"
+if psi_codes 'ABC123
+XYZ789' >/dev/null; then exit 1; fi
+echo 'Preference override, restoration and multiline input checks passed'

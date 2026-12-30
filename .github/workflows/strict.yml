@@ -1,0 +1,33 @@
+name: Strict PR26 regression tests
+on:
+  push:
+    branches: [ci/strict-pr26-86815]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - run: |
+          git ls-tree -r 86815f90502ef47ea0463dfe4586774c74129070 | grep -E 'validate.sh|monitor.sh|udpgw/|test-dashboard|test-lan-profile|init.d/aether|check-ipv6'
+          sudo apt-get update -qq
+          sudo apt-get install -y busybox
+          for shell in 'sh' 'busybox ash'; do
+            $shell tests/test-dashboard.sh
+            $shell tests/test-lan-profile.sh
+          done
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.8'
+          cache: false
+      - run: |
+          go test -race -shuffle=on -count=25 tools/history.go tools/history_test.go
+          cd contrib/psiphon-lan/udpgw
+          go vet main.go main_test.go
+          go test -race -shuffle=on -count=100 main.go main_test.go
+          for arch in amd64 arm64 arm; do CGO_ENABLED=0 GOARCH=$arch GOARM=7 go build -o /tmp/gateway-$arch main.go; done
